@@ -1,6 +1,6 @@
 # 🎯 Claude CyberSecurity Skills
 
-> **Claude Code Skills + real tools for HackerOne & Bugcrowd hunters.**
+> **Claude Code Skills + for HackerOne & Bugcrowd hunters.**
 > Recon → Hunt → Validate → Report. End-to-end.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
