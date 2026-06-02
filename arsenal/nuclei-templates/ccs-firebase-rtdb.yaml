@@ -1,0 +1,80 @@
+id: ccs-firebase-rtdb
+
+info:
+  name: Firebase Realtime Database public read/write
+  author: claude-cybersecurity-skills
+  severity: critical
+  description: |
+    Tests for Firebase Realtime Databases with permissive security rules.
+    Often leaked from mobile app or web JS bundles.
+  reference:
+    - https://firebase.google.com/docs/database/security
+  tags: firebase,cloud,misconfig,claude-cybersecurity-skills
+
+variables:
+  random_token: "{{rand_text_alpha(8)}}"
+
+http:
+  # =========================================================================
+  # Step 1: Test public READ on root
+  # =========================================================================
+  - method: GET
+    path:
+      - "{{BaseURL}}/.json"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        negative: true
+        words:
+          - "Permission denied"
+          - '{"error":"Permission denied"}'
+      - type: word
+        part: body
+        negative: true
+        words:
+          - "null"
+        case-insensitive: true
+        condition: and
+      # Body must have meaningful content (not just "null")
+
+    extractors:
+      - type: regex
+        name: response_size
+        part: body
+        regex:
+          - '.{100,}'
+
+  # =========================================================================
+  # Step 2: Test public WRITE on a canary path
+  # =========================================================================
+  - method: PUT
+    path:
+      - "{{BaseURL}}/claude-cybersecurity-skills-canary-{{random_token}}.json"
+
+    body: '"claude-cybersecurity-skills-canary-test-please-ignore"'
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "claude-cybersecurity-skills-canary"
+
+  # =========================================================================
+  # Step 3: Clean up canary
+  # =========================================================================
+  - method: DELETE
+    path:
+      - "{{BaseURL}}/claude-cybersecurity-skills-canary-{{random_token}}.json"
+
+# Usage:
+#   nuclei -t arsenal/nuclei-templates/ccs-firebase-rtdb.yaml \
+#          -u https://target-default-rtdb.firebaseio.com

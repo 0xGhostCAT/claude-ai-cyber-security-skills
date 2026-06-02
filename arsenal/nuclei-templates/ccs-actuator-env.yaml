@@ -1,0 +1,76 @@
+id: ccs-actuator-env
+
+info:
+  name: Spring Boot Actuator /env exposed (with secret detection)
+  author: claude-cybersecurity-skills
+  severity: critical
+  description: |
+    Detects Spring Boot Actuator /env endpoint exposed without auth.
+    Goes further than standard nuclei: scans response for AWS keys, JWT secrets,
+    DB connection strings, and API keys — making it report-ready.
+  reference:
+    - https://docs.spring.io/spring-boot/docs/current/actuator-api/htmlsingle/
+  tags: spring,actuator,exposure,claude-cybersecurity-skills
+
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/actuator/env"
+      - "{{BaseURL}}/env"
+      - "{{BaseURL}}/api/actuator/env"
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "activeProfiles"
+          - "propertySources"
+
+    extractors:
+      # AWS keys
+      - type: regex
+        name: aws_key
+        regex:
+          - 'AKIA[0-9A-Z]{16}'
+          - 'ASIA[0-9A-Z]{16}'
+
+      # JWT secrets
+      - type: regex
+        name: jwt_secret
+        regex:
+          - '(?i)(jwt[_\-]?secret|signing[_\-]?key)[^"]*"[^"]*"'
+
+      # Database credentials
+      - type: regex
+        name: db_creds
+        regex:
+          - '(postgres|mysql|mongodb)://[^:]+:[^@]+@[^"]+'
+
+      # Stripe
+      - type: regex
+        name: stripe
+        regex:
+          - 'sk_live_[0-9a-zA-Z]{24,99}'
+
+      # SendGrid
+      - type: regex
+        name: sendgrid
+        regex:
+          - 'SG\.[a-zA-Z0-9_\-]{22}\.[a-zA-Z0-9_\-]{43}'
+
+      # Slack
+      - type: regex
+        name: slack
+        regex:
+          - 'xox[bpoars]-[0-9]{10,13}-[0-9]{10,13}-[a-zA-Z0-9]{24}'
+
+      # GitHub
+      - type: regex
+        name: github
+        regex:
+          - 'ghp_[A-Za-z0-9]{36}'
+          - 'gho_[A-Za-z0-9]{36}'

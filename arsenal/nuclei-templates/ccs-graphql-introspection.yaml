@@ -1,0 +1,70 @@
+id: ccs-graphql-introspection
+
+info:
+  name: GraphQL introspection enabled (with schema extraction)
+  author: claude-cybersecurity-skills
+  severity: info
+  description: |
+    Detects exposed GraphQL endpoints with introspection enabled.
+    Pulls schema highlights (mutation/query type names + admin-looking fields).
+    The detection itself is informative, but the extracted info often reveals
+    high-impact attack surface (admin queries, mutations).
+  reference:
+    - https://graphql.org/learn/introspection/
+  tags: graphql,introspection,claude-cybersecurity-skills
+
+http:
+  - method: POST
+    path:
+      - "{{BaseURL}}/graphql"
+      - "{{BaseURL}}/api/graphql"
+      - "{{BaseURL}}/v1/graphql"
+      - "{{BaseURL}}/v2/graphql"
+      - "{{BaseURL}}/query"
+      - "{{BaseURL}}/api/query"
+
+    headers:
+      Content-Type: application/json
+
+    body: |
+      {"query":"query{__schema{queryType{name},mutationType{name},types{name,fields{name}}}}"}
+
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "__schema"
+          - "queryType"
+
+    extractors:
+      - type: regex
+        name: query_root_type
+        part: body
+        regex:
+          - '"queryType":\{"name":"([^"]+)"'
+        group: 1
+
+      - type: regex
+        name: mutation_root_type
+        part: body
+        regex:
+          - '"mutationType":\{"name":"([^"]+)"'
+        group: 1
+
+      - type: regex
+        name: admin_queries
+        part: body
+        regex:
+          - '"name":"(admin[A-Z][a-zA-Z0-9_]+|[a-z]+Admin|internal[A-Z][a-zA-Z0-9_]+)"'
+        group: 1
+
+      - type: regex
+        name: privileged_mutations
+        part: body
+        regex:
+          - '"name":"(delete[A-Z][a-zA-Z0-9_]+|set[A-Z][a-zA-Z0-9_]+Role|promote[A-Z][a-zA-Z0-9_]+|grant[A-Z][a-zA-Z0-9_]+|impersonate[A-Z][a-zA-Z0-9_]+)"'
+        group: 1
